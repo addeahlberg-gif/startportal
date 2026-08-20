@@ -1,0 +1,14 @@
+<?php
+require __DIR__.'/config.php';
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ require_csrf(); $action=$_POST['action']??'';
+ if($action==='bookmark') { $u=trim($_POST['url']??''); if(filter_var($u,FILTER_VALIDATE_URL)) { $s=db()->prepare('INSERT INTO bookmarks(category_id,title,url,description) VALUES(?,?,?,?)'); $s->execute([(int)$_POST['category_id']?:null,trim($_POST['title']),$u,trim($_POST['description'])]); }}
+ if($action==='rss') { $u=trim($_POST['feed_url']??''); if(filter_var($u,FILTER_VALIDATE_URL)) { $s=db()->prepare('INSERT INTO rss_feeds(title,feed_url,max_items) VALUES(?,?,?)'); $s->execute([trim($_POST['title']),$u,max(1,min(10,(int)$_POST['max_items']))]); }}
+ if($action==='delete_bookmark'){ $s=db()->prepare('DELETE FROM bookmarks WHERE id=?'); $s->execute([(int)$_POST['id']]); }
+ header('Location: admin.php'); exit;
+}
+$cats=db()->query('SELECT * FROM categories ORDER BY sort_order,name')->fetchAll(); $bookmarks=db()->query('SELECT b.*,c.name category FROM bookmarks b LEFT JOIN categories c ON c.id=b.category_id ORDER BY c.sort_order,b.sort_order,b.title')->fetchAll();
+?><!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="assets/style.css"><title>Administration</title></head><body><header><div><strong>Administration</strong><small>Länkar och RSS</small></div><a class="button" href="index.php">Till portalen</a></header><main>
+<section class="admin-grid"><form class="card" method="post"><h2>Ny länk</h2><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="bookmark"><label>Titel<input required name="title"></label><label>Webbadress<input required type="url" name="url"></label><label>Beskrivning<input name="description"></label><label>Kategori<select name="category_id"><option value="">Ingen</option><?php foreach($cats as $c):?><option value="<?=$c['id']?>"><?=e($c['name'])?></option><?php endforeach?></select></label><button>Spara länk</button></form>
+<form class="card" method="post"><h2>Nytt RSS-flöde</h2><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="rss"><label>Titel<input required name="title"></label><label>RSS-adress<input required type="url" name="feed_url"></label><label>Antal artiklar<input type="number" min="1" max="10" value="5" name="max_items"></label><button>Spara flöde</button></form></section>
+<section class="card"><h2>Sparade länkar</h2><?php foreach($bookmarks as $b):?><div class="admin-row"><span><b><?=e($b['title'])?></b> <small><?=e($b['category']??'Ingen kategori')?></small></span><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="delete_bookmark"><input type="hidden" name="id" value="<?=$b['id']?>"><button class="danger">Ta bort</button></form></div><?php endforeach?></section></main></body></html>
